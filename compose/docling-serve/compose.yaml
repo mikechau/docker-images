@@ -27,12 +27,9 @@ services:
       UVICORN_PORT: "5001"
       DOCLING_SERVE_ENABLE_UI: "true"
       DOCLING_SERVE_API_KEY: ${DOCLING_SERVE_API_KEY:?DOCLING_SERVE_API_KEY is required (see .env.example)}
-      DOCLING_SERVE_ARTIFACTS_PATH: /models
       DOCLING_SERVE_ENG_KIND: rq
       DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/
       DOCLING_SERVE_LOG_LEVEL: ${DOCLING_SERVE_LOG_LEVEL:-INFO}
-    volumes:
-      - models:/models
     depends_on:
       redis:
         condition: service_healthy
@@ -51,17 +48,13 @@ services:
     entrypoint: ["docling-serve"]
     command: ["rq-worker"]
     environment:
-      DOCLING_SERVE_ARTIFACTS_PATH: /models
       DOCLING_SERVE_ENG_KIND: rq
       DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/
       DOCLING_SERVE_LOG_LEVEL: ${DOCLING_SERVE_LOG_LEVEL:-INFO}
-    volumes:
-      - models:/models
     depends_on:
       redis:
         condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  models:
   redis-data:
