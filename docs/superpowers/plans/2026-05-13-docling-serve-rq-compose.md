@@ -4,7 +4,7 @@
 
 **Goal:** Stand up a docker-compose stack for docling-serve in RQ (Redis Queue) mode under `compose/docling-serve/`, mirroring the upstream Kubernetes RQ example but adapted for a local Mac dev box.
 
-**Architecture:** Three services on the default compose bridge network — `redis` (password-protected, appendonly), `api` (HTTP server with API-key auth, UI on), `worker` (RQ pull-loop). API + worker share a named `models` volume so the docling model cache is downloaded once. Auth is enforced at the HTTP layer; workers only see authenticated jobs.
+**Architecture:** Three services on the default compose bridge network — `redis` (password-protected, appendonly), `api` (HTTP server with API-key auth, UI on), `worker` (RQ pull-loop). The `docling-serve-cpu` image ships with baked-in model weights, so no model-cache volume is required; the only persistent volume is `redis-data` for the RQ queue. Auth is enforced at the HTTP layer; workers only see authenticated jobs.
 
 **Tech Stack:** Docker Compose v2, `redis:8-alpine`, `ghcr.io/docling-project/docling-serve-cpu:latest`.
 
@@ -123,12 +123,9 @@ services:
       UVICORN_PORT: "5001"
       DOCLING_SERVE_ENABLE_UI: "true"
       DOCLING_SERVE_API_KEY: ${DOCLING_SERVE_API_KEY:?DOCLING_SERVE_API_KEY is required (see .env.example)}
-      DOCLING_SERVE_ARTIFACTS_PATH: /models
       DOCLING_SERVE_ENG_KIND: rq
       DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/
       DOCLING_SERVE_LOG_LEVEL: ${DOCLING_SERVE_LOG_LEVEL:-INFO}
-    volumes:
-      - models:/models
     depends_on:
       redis:
         condition: service_healthy
@@ -147,19 +144,15 @@ services:
     entrypoint: ["docling-serve"]
     command: ["rq-worker"]
     environment:
-      DOCLING_SERVE_ARTIFACTS_PATH: /models
       DOCLING_SERVE_ENG_KIND: rq
       DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/
       DOCLING_SERVE_LOG_LEVEL: ${DOCLING_SERVE_LOG_LEVEL:-INFO}
-    volumes:
-      - models:/models
     depends_on:
       redis:
         condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  models:
   redis-data:
 ```
 
@@ -295,7 +288,7 @@ If you get a `401` or `403`, the API key isn't matching — verify `.env` was ac
 
 If you get a connection error, the api isn't listening yet — re-run step 3.
 
-- [ ] **Step 7: Poll task status until success or timeout (up to 5 min — first run downloads models)**
+- [ ] **Step 7: Poll task status until success or timeout (up to 5 min)**
 
 ```bash
 for i in $(seq 1 30); do
@@ -307,7 +300,7 @@ for i in $(seq 1 30); do
 done
 ```
 
-Expected: eventually prints `success`. First run downloads models into the `models` volume — can take 2-4 minutes on a Mac. Subsequent runs are much faster.
+Expected: eventually prints `success`. Models are baked into the image, so the first job completes in seconds (no download). Job time is dominated by the URL fetch + conversion.
 
 If you see `failure`, the worker logs printed afterward should explain why.
 
@@ -319,7 +312,7 @@ docker compose down
 docker volume ls | grep docling-serve
 ```
 
-Expected: containers stopped and removed; the `docling-serve_models` and `docling-serve_redis-data` volumes still present.
+Expected: containers stopped and removed; the `docling-serve_redis-data` volume still present (it's the only one — models live in the image).
 
 - [ ] **Step 9: Final guard — make sure no `.env` snuck into git**
 
@@ -335,6 +328,14 @@ Expected: clean (no untracked or modified files in `compose/docling-serve/`). Th
 This task only verifies — no code changes. Do not commit.
 
 ---
+
+## Smoke-test correction (applied to plan after Task 3)
+
+The original plan and spec specified a named `models` volume mounted at `/models` on both api and worker, with `DOCLING_SERVE_ARTIFACTS_PATH=/models`. The smoke test surfaced this as a bug: the `docling-serve-cpu` image (6.7 GB) ships with baked-in model weights at its default `DOCLING_SERVE_ARTIFACTS_PATH`, and the docling library treats any *non-empty* `DOCLING_SERVE_ARTIFACTS_PATH` as "models are pre-populated here — skip download." Mounting an empty named volume produces a false positive: docling sees a directory, skips the download, then crashes with `FileNotFoundError` on the first conversion request.
+
+**Fix (committed as `14573f5`):** remove `DOCLING_SERVE_ARTIFACTS_PATH` and the `models` volume/mount from both services. Use the image's baked-in defaults.
+
+The plan and spec have been edited to match the as-built reality. Verified end-to-end during Task 3.
 
 ## Self-review notes
 
