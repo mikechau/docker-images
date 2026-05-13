@@ -34,8 +34,8 @@ All three services share the default compose-created bridge network. Service-nam
   - The `$$` defers expansion to the container's shell, where `REDIS_PASSWORD` is set from compose env.
 - Env: `REDIS_PASSWORD=${REDIS_PASSWORD}`
 - Volume: `redis-data:/data` (appendonly persistence so queued/in-flight RQ jobs survive a Redis restart)
-- Healthcheck: `redis-cli -a "$$REDIS_PASSWORD" ping` returns `PONG`
-- No host port published — internal only.
+- Healthcheck: `redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping` returns `PONG`
+- Ports: `${REDIS_HOST_BIND:-127.0.0.1}:${REDIS_HOST_PORT:-6379}:6379` — bound to `127.0.0.1` by default so redis-cli / GUI tools on the host can connect without exposing Redis to the network. Override `REDIS_HOST_BIND` (e.g. to `0.0.0.0`) only if you intentionally need network access.
 - `restart: unless-stopped`
 
 ### `api` — `ghcr.io/docling-project/docling-serve-cpu:latest`
@@ -89,6 +89,8 @@ For this dev stack, the image's defaults are sufficient.
 | `REDIS_PASSWORD` | yes | — | Generate with `openssl rand -hex 16`. |
 | `DOCLING_SERVE_API_KEY` | yes | — | Sent as `X-Api-Key` header on every API request. |
 | `HOST_PORT` | no | `5001` | Host port for the API. |
+| `REDIS_HOST_PORT` | no | `6379` | Host port for Redis (host-side connections via redis-cli / GUI). |
+| `REDIS_HOST_BIND` | no | `127.0.0.1` | Host interface Redis binds to. `0.0.0.0` exposes Redis on the network — only do this intentionally. |
 | `DOCLING_SERVE_LOG_LEVEL` | no | `INFO` | `DEBUG` when poking. |
 
 ### Per-service env (set in `compose.yaml`)
