@@ -6,7 +6,7 @@
 
 **Architecture:** Three services on the default compose bridge network — `redis` (password-protected, appendonly), `api` (HTTP server with API-key auth, UI on), `worker` (RQ pull-loop). The `docling-serve-cpu` image ships with baked-in model weights, so no model-cache volume is required; the only persistent volume is `redis-data` for the RQ queue. Auth is enforced at the HTTP layer; workers only see authenticated jobs.
 
-**Tech Stack:** Docker Compose v2, `redis:8-alpine`, `ghcr.io/docling-project/docling-serve-cpu:latest`.
+**Tech Stack:** Docker Compose v2, `redis:8-alpine`, `ghcr.io/docling-project/docling-serve-cpu:v1.18.0`.
 
 **Spec:** `docs/superpowers/specs/2026-05-13-docling-serve-rq-compose-design.md`
 
@@ -115,7 +115,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    image: ghcr.io/docling-project/docling-serve-cpu:v1.18.0
     ports:
       - "${HOST_PORT:-5001}:5001"
     environment:
@@ -140,7 +140,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    image: ghcr.io/docling-project/docling-serve-cpu:v1.18.0
     entrypoint: ["docling-serve"]
     command: ["rq-worker"]
     environment:

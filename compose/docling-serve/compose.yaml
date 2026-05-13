@@ -24,7 +24,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    image: ghcr.io/docling-project/docling-serve-cpu:v1.18.0
     ports:
       - "${HOST_PORT:-5001}:5001"
     environment:
@@ -49,7 +49,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    image: ghcr.io/docling-project/docling-serve-cpu:v1.18.0
     entrypoint: ["docling-serve"]
     command: ["rq-worker"]
     environment:

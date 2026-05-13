@@ -38,7 +38,7 @@ All three services share the default compose-created bridge network. Service-nam
 - Ports: `${REDIS_HOST_BIND:-127.0.0.1}:${REDIS_HOST_PORT:-6379}:6379` — bound to `127.0.0.1` by default so redis-cli / GUI tools on the host can connect without exposing Redis to the network. Override `REDIS_HOST_BIND` (e.g. to `0.0.0.0`) only if you intentionally need network access.
 - `restart: unless-stopped`
 
-### `api` — `ghcr.io/docling-project/docling-serve-cpu:latest`
+### `api` — `ghcr.io/docling-project/docling-serve-cpu:v1.18.0`
 
 - Default entrypoint (uvicorn).
 - Ports: `${HOST_PORT:-5001}:5001`
