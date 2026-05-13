@@ -1,0 +1,67 @@
+services:
+  redis:
+    image: redis:8-alpine
+    command:
+      - sh
+      - -c
+      - 'redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required (see .env.example)}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG'
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    ports:
+      - "${HOST_PORT:-5001}:5001"
+    environment:
+      UVICORN_HOST: 0.0.0.0
+      UVICORN_PORT: "5001"
+      DOCLING_SERVE_ENABLE_UI: "true"
+      DOCLING_SERVE_API_KEY: ${DOCLING_SERVE_API_KEY:?DOCLING_SERVE_API_KEY is required (see .env.example)}
+      DOCLING_SERVE_ARTIFACTS_PATH: /models
+      DOCLING_SERVE_ENG_KIND: rq
+      DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/
+      DOCLING_SERVE_LOG_LEVEL: ${DOCLING_SERVE_LOG_LEVEL:-INFO}
+    volumes:
+      - models:/models
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'curl -fsS http://localhost:5001/health || exit 1'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    entrypoint: ["docling-serve"]
+    command: ["rq-worker"]
+    environment:
+      DOCLING_SERVE_ARTIFACTS_PATH: /models
+      DOCLING_SERVE_ENG_KIND: rq
+      DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/
+      DOCLING_SERVE_LOG_LEVEL: ${DOCLING_SERVE_LOG_LEVEL:-INFO}
+    volumes:
+      - models:/models
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  models:
+  redis-data:
